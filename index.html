@@ -214,7 +214,7 @@
       <div><b>You stay in control</b>Check and edit before anything is added.</div>
       <div><b>Reminders included</b>15 min for classes, 1 day for exams.</div>
     </div>
-    <p class="trust">Your file never leaves your device. We don't upload or store it.</p>
+    <p class="trust">Your file is sent only to read your timetable. We don't store it.</p>
     <button class="manual" id="manual">Or add your items by hand</button>
     <div id="upload-error" class="error hidden"></div>
   </section>
@@ -316,8 +316,6 @@
   </div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.1.1/tesseract.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script>
 const DAYS = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
 const TRIG = { class: "-PT15M", exam: "-P1D", meeting: "-PT10M" };
@@ -353,56 +351,22 @@ const readB64 = (file) => new Promise((res, rej) => {
   r.readAsDataURL(file);
 });
 
-async function toImage(file) {
-  if (file.type !== "application/pdf") return file;
-  pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-  const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
-  const page = await pdf.getPage(1);
-  const viewport = page.getViewport({ scale: 2 });
-  const canvas = document.createElement("canvas");
-  canvas.width = viewport.width;
-  canvas.height = viewport.height;
-  await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
-  return canvas;
-}
-
-function parseTimetable(text) {
-  const timeRe = /(\d{1,2})[:.](\d{2})\s*(?:-|–|to)\s*(\d{1,2})[:.](\d{2})/i;
-  const dayRe = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*\b/i;
-  const out = [];
-  text.split("\n").forEach(raw => {
-    const line = raw.trim();
-    const t = line.match(timeRe);
-    if (!t) return;
-    const dm = line.match(dayRe);
-    const day = dm ? DAYS.find(d => d.slice(0, 3).toLowerCase() === dm[1].toLowerCase()) : null;
-    const title = line.replace(timeRe, " ").replace(dayRe, " ")
-      .replace(/\|/g, " ").replace(/\s{2,}/g, " ")
-      .replace(/^[\s\-–:,.]+|[\s\-–:,.]+$/g, "");
-    out.push({
-      type: /exam|test|mid|end sem/i.test(line) ? "exam" : "class",
-      title: title || "Untitled",
-      day,
-      date: null,
-      start: String(t[1]).padStart(2, "0") + ":" + t[2],
-      end: String(t[3]).padStart(2, "0") + ":" + t[4],
-      room: "",
-      confidence: day && title ? "medium" : "low"
-    });
-  });
-  return normalise(out);
-}
-
 async function handleFile(file) {
   go("p");
   try {
-    const source = await toImage(file);
-    const { data } = await Tesseract.recognize(source, "eng");
-    items = parseTimetable(data.text);
+    const data = await readB64(file);
+    const res = await fetch("/api/read", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ data, mediaType: file.type || "image/jpeg" })
+    });
+    if (!res.ok) throw new Error("server " + res.status);
+    const parsed = await res.json();
+    items = normalise(parsed.items || []);
     demoMode = false;
-    if (!items.length) throw new Error("no times found");
+    if (!items.length) throw new Error("no items");
   } catch (err) {
-    $("upload-error").textContent = "We couldn't find a timetable in this file. Try a clearer photo or PDF.";
+    $("upload-error").textContent = "We couldn't read this file. Try a clearer photo or PDF, or add items by hand.";
     $("upload-error").classList.remove("hidden");
     go(1);
     return;
