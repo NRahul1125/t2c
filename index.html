@@ -152,20 +152,6 @@
   .error { color: #8A3B2E; font-size: 14px; margin-top: 12px; text-align: center; }
 
 
-  .manual { display:block; width:100%; margin-top:12px; background:transparent; border:1px solid var(--line-2); color:var(--ink-2); border-radius:12px; padding:12px; font:inherit; font-size:14px; font-weight:600; cursor:pointer; }
-  .manual:hover { color:var(--ink); border-color:var(--ink); }
-  .addbtn { margin-top:14px; width:100%; background:var(--paper); border:1px dashed #CFC6B2; border-radius:16px; padding:14px; font:inherit; font-weight:600; color:var(--ink-2); cursor:pointer; }
-  .addbtn:hover { color:var(--ink); border-color:var(--charcoal); }
-  .addform { margin-top:14px; background:var(--paper); border:1px solid var(--line); border-radius:18px; padding:18px; box-shadow:var(--shadow); }
-  .addform h3 { font-family:var(--serif); font-weight:500; font-size:20px; margin:0 0 14px; }
-  .fgrid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-  .fgrid .full { grid-column:1 / -1; }
-  .fgrid label { font-size:12px; color:var(--ink-3); display:block; }
-  .fgrid label input, .fgrid label select { margin-top:4px; }
-  .frow { display:flex; gap:10px; justify-content:flex-end; margin-top:14px; }
-  .frow .btn { background:var(--charcoal); color:#fff; }
-  .frow .btn.ghost { background:transparent; color:var(--ink-2); border:1px solid var(--line-2); }
-  .ferr { color:#8A5A36; font-size:13px; margin-top:10px; }
 
   @media (max-width: 620px) {
     .hero h1 { font-size: 34px; }
@@ -215,7 +201,6 @@
       <div><b>Reminders included</b>15 min for classes, 1 day for exams.</div>
     </div>
     <p class="trust">Your file is sent only to read your timetable. We don't store it.</p>
-    <button class="manual" id="manual">Or add your items by hand</button>
     <div id="upload-error" class="error hidden"></div>
   </section>
 
@@ -242,46 +227,6 @@
       </div>
     </div>
     <div class="card-list" id="list"></div>
-    <button class="addbtn" id="show-add">+ Add item</button>
-    <div class="addform hidden" id="add-form">
-      <h3>Add an item</h3>
-      <div class="fgrid">
-        <label class="full">Title
-          <input type="text" id="a-title" placeholder="e.g. Data Structures or Mid-term">
-        </label>
-        <label>Type
-          <select id="a-type">
-            <option value="class">Class (repeats weekly)</option>
-            <option value="exam">Exam (one date)</option>
-            <option value="meeting">Meeting (one date)</option>
-          </select>
-        </label>
-        <label>Day (for weekly classes)
-          <select id="a-day">
-            <option value="">Choose a day</option>
-            <option>Monday</option><option>Tuesday</option><option>Wednesday</option>
-            <option>Thursday</option><option>Friday</option><option>Saturday</option><option>Sunday</option>
-          </select>
-        </label>
-        <label>Date (for exams or one-off events)
-          <input type="date" id="a-date">
-        </label>
-        <label>Room (optional)
-          <input type="text" id="a-room" placeholder="e.g. Hall A">
-        </label>
-        <label>Start
-          <input type="time" id="a-start" value="09:00">
-        </label>
-        <label>End
-          <input type="time" id="a-end" value="10:00">
-        </label>
-      </div>
-      <div class="ferr hidden" id="a-err"></div>
-      <div class="frow">
-        <button class="btn ghost" id="a-cancel">Cancel</button>
-        <button class="btn" id="a-save">Add to list</button>
-      </div>
-    </div>
     <div class="reminders">
       <span>Classes <b>15 min</b> before</span>
       <span>Exams <b>1 day</b> before</span>
@@ -401,7 +346,7 @@ function showReview() {
 function renderList() {
   $("dock-text").textContent = items.length + " ready to add";
   if (!items.length) {
-    $("list").innerHTML = '<div class="empty">No items yet. Add one below, or start over with a file.</div>';
+    $("list").innerHTML = '<div class="empty">No items found. Start over with a clearer file.</div>';
     return;
   }
   $("list").innerHTML = items.map((it, i) => {
@@ -500,54 +445,6 @@ $("download").addEventListener("click", () => {
     new Date(picked + "T00:00").toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" }) + ".";
   items = [];
   go(3);
-});
-
-/* ----- Manual add ----- */
-$("manual").addEventListener("click", () => {
-  items = [];
-  demoMode = false;
-  $("demo-note").textContent = "";
-  showReview();
-  $("show-add").click();
-});
-$("show-add").addEventListener("click", () => {
-  $("add-form").classList.remove("hidden");
-  $("show-add").classList.add("hidden");
-  $("a-title").focus();
-});
-function closeAdd() {
-  $("add-form").classList.add("hidden");
-  $("show-add").classList.remove("hidden");
-  $("a-err").classList.add("hidden");
-}
-$("a-cancel").addEventListener("click", closeAdd);
-$("a-type").addEventListener("change", () => {
-  $("a-day").parentElement.style.opacity = $("a-type").value === "class" ? "1" : ".5";
-});
-$("a-save").addEventListener("click", () => {
-  const err = (msg) => { $("a-err").textContent = msg; $("a-err").classList.remove("hidden"); };
-  const title = $("a-title").value.trim();
-  const type = $("a-type").value;
-  let day = $("a-day").value || null;
-  let date = $("a-date").value || null;
-  const start = $("a-start").value, end = $("a-end").value;
-  if (!title) return err("Please add a title.");
-  if (!start || !end || end <= start) return err("End time must be after start time.");
-  if (type === "class") {
-    if (!day) return err("Choose a day for a weekly class.");
-    date = null;
-  } else {
-    if (!date) return err("Choose a date for an exam or meeting.");
-    day = null;
-  }
-  items.push({ type, title, day, date, start, end, room: $("a-room").value.trim(), confidence: "high" });
-  $("a-title").value = "";
-  $("a-room").value = "";
-  $("a-date").value = "";
-  $("a-day").value = "";
-  closeAdd();
-  $("count").textContent = countText();
-  renderList();
 });
 
 /* ----- Nav ----- */
