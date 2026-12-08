@@ -42,7 +42,11 @@ export default async function handler(req, res) {
         })
       }
     );
-    if (!r.ok) return res.status(502).json({ error: "AI service error" });
+        if (!r.ok) {
+      const detail = await r.text();
+      console.error("Gemini error", r.status, detail.slice(0, 500));
+      return res.status(502).json({ error: "AI service error", status: r.status });
+    }
 
     const j = await r.json();
     const text = (j.candidates?.[0]?.content?.parts || []).map(p => p.text || "").join("");
