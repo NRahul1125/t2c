@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>T2C · Timetable to calendar</title>
+<meta name="claude:search" content="T2C turns a photo or PDF of a class timetable, exam list or office schedule into calendar events with reminders. Warm cream and grey design, works on phones.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --cream: #F6F1E7;
+    --paper: #FFFCF6;
+    --sand: #EDE6D8;
+    --line: #E3DCCC;
+    --ink: #22211E;
+    --ink-2: #57554E;
+    --ink-3: #8B887E;
+    --charcoal: #2F2E2A;
+    --clay: #B9835A;
+    --clay-bg: #F6E9DE;
+    --shadow: 0 1px 2px rgba(34,33,30,.04), 0 8px 24px -12px rgba(34,33,30,.14);
+    --serif: "Fraunces", Georgia, "Times New Roman", serif;
+    --sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; background: var(--cream); color: var(--ink);
+    font-family: var(--sans); font-size: 15px; line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    background-image: radial-gradient(1200px 500px at 50% -200px, #FFFBF2 0%, transparent 70%);
+  }
+  .hidden { display: none !important; }
+  h1, h2 { font-family: var(--serif); font-weight: 500; letter-spacing: -.02em; margin: 0; }
+
+  /* Header */
+  .top { display: flex; align-items: center; justify-content: space-between; padding: 18px 24px; max-width: 880px; margin: 0 auto; }
+  .logo { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); }
+  .logo svg { width: 34px; height: 34px; }
+  .logo b { font-family: var(--serif); font-weight: 600; font-size: 22px; letter-spacing: -.02em; }
+  .logo b em { font-style: italic; color: var(--clay); font-weight: 500; }
+  .steps { display: flex; gap: 6px; background: var(--sand); padding: 4px; border-radius: 999px; }
+  .steps span { font-size: 13px; color: var(--ink-3); padding: 6px 14px; border-radius: 999px; }
+  .steps span.on { background: var(--paper); color: var(--ink); font-weight: 600; box-shadow: var(--shadow); }
+  .steps span.done { color: var(--ink-2); }
+
+  main { max-width: 760px; margin: 0 auto; padding: 28px 24px 140px; }
+
+  /* Hero / upload */
+  .hero { text-align: center; padding: 16px 0 28px; }
+  .hero h1 { font-size: 46px; line-height: 1.08; margin-bottom: 14px; }
+  .hero h1 em { font-style: italic; color: var(--clay); }
+  .hero p { color: var(--ink-2); font-size: 17px; max-width: 480px; margin: 0 auto; }
+  .eyebrow { display: inline-block; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); background: var(--paper); border: 1px solid var(--line); padding: 5px 12px; border-radius: 999px; margin-bottom: 18px; }
+
+  .drop {
+    display: block; position: relative; margin-top: 30px; background: var(--paper);
+    border: 1.5px dashed #CFC6B2; border-radius: 22px; padding: 44px 24px; text-align: center;
+    cursor: pointer; box-shadow: var(--shadow); transition: transform .2s, border-color .2s;
+  }
+  .drop:hover, .drop.over { border-color: var(--charcoal); transform: translateY(-2px); }
+  .drop .btn-fake {
+    display: inline-block; background: var(--charcoal); color: #fff; font-weight: 600;
+    padding: 13px 22px; border-radius: 12px; font-size: 15px; margin-bottom: 14px;
+  }
+  .drop .small { color: var(--ink-3); font-size: 14px; }
+  .formats { display: flex; justify-content: center; gap: 8px; margin-top: 16px; }
+  .pill { font-size: 12px; font-weight: 500; color: var(--ink-2); background: var(--cream); border: 1px solid var(--line); padding: 4px 10px; border-radius: 999px; }
+  input[type=file] { display: none; }
+
+  .promise { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 22px; }
+  .promise div { background: var(--paper); border: 1px solid var(--line); border-radius: 16px; padding: 16px; font-size: 14px; color: var(--ink-2); }
+  .promise b { display: block; color: var(--ink); font-size: 15px; margin-bottom: 2px; font-weight: 600; }
+  .trust { margin-top: 18px; text-align: center; font-size: 13px; color: var(--ink-3); }
+
+  /* Processing */
+  .proc { text-align: center; padding: 60px 20px; }
+  .orb { width: 72px; height: 72px; margin: 0 auto 22px; border-radius: 50%; border: 3px solid var(--sand); border-top-color: var(--clay); animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .proc h1 { font-size: 30px; margin-bottom: 8px; }
+  .proc p { color: var(--ink-2); margin: 0; }
+
+  /* Review */
+  .head { display: flex; justify-content: space-between; align-items: end; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+  .head h1 { font-size: 34px; margin-bottom: 6px; }
+  .head p { margin: 0; color: var(--ink-2); }
+  .seg { display: inline-flex; background: var(--sand); border-radius: 12px; padding: 4px; }
+  .seg button { border: 0; background: transparent; padding: 8px 16px; border-radius: 9px; font: inherit; font-size: 14px; color: var(--ink-2); cursor: pointer; }
+  .seg button.on { background: var(--paper); color: var(--ink); font-weight: 600; box-shadow: var(--shadow); }
+  .termend { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--ink-2); background: var(--paper); border: 1px solid var(--line); padding: 8px 12px; border-radius: 12px; }
+  input, select {
+    font: inherit; font-size: 14px; color: var(--ink); background: var(--paper);
+    border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; width: 100%;
+  }
+  input:focus, select:focus { outline: 2px solid var(--charcoal); outline-offset: -1px; }
+  .termend input { width: auto; border: 0; background: transparent; padding: 0; }
+
+  .card-list { display: grid; gap: 12px; }
+  .item {
+    display: grid; grid-template-columns: 56px 1fr; gap: 14px; background: var(--paper);
+    border: 1px solid var(--line); border-radius: 18px; padding: 14px; box-shadow: var(--shadow);
+  }
+  .item.flag { border-color: #E6C48E; background: #FFF9EE; }
+  .day-badge {
+    border-radius: 14px; background: var(--sand); display: flex; flex-direction: column; align-items: center; justify-content: center;
+    height: 64px; font-size: 12px; font-weight: 600; color: var(--ink-2); text-transform: uppercase; letter-spacing: .05em;
+  }
+  .day-badge select { position: absolute; opacity: 0; width: 56px; height: 64px; cursor: pointer; }
+  .day-badge span { pointer-events: none; }
+  .day-wrap { position: relative; }
+  .body .top-line { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .body input.title { border: 0; background: transparent; padding: 2px 0; font-family: var(--serif); font-size: 19px; font-weight: 500; letter-spacing: -.01em; }
+  .body input.title:focus { outline: none; border-bottom: 1px solid var(--charcoal); border-radius: 0; }
+  .chip { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; padding: 3px 8px; border-radius: 999px; background: var(--cream); color: var(--ink-2); }
+  .chip.exam { background: var(--clay-bg); color: #8A5A36; }
+  .chip.meeting { background: #E8ECE6; color: #4E5B4A; }
+  .flagtxt { font-size: 12px; color: #8A5A36; font-weight: 600; }
+  .times { display: flex; gap: 8px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+  .times input[type=time] { width: auto; padding: 7px 9px; font-size: 13px; }
+  .times span { color: var(--ink-3); font-size: 13px; }
+  .times .room { font-size: 13px; color: var(--ink-3); margin-left: auto; }
+  .del { background: none; border: 0; color: var(--ink-3); font-size: 22px; cursor: pointer; align-self: start; padding: 0 4px; line-height: 1; }
+  .del:hover { color: var(--ink); }
+  .empty { text-align: center; padding: 40px; background: var(--paper); border: 1px dashed #CFC6B2; border-radius: 18px; color: var(--ink-3); }
+
+  .reminders { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+  .reminders span { font-size: 13px; color: var(--ink-2); background: var(--paper); border: 1px solid var(--line); padding: 8px 12px; border-radius: 999px; }
+  .reminders b { color: var(--ink); font-weight: 600; }
+  .demo { margin-top: 12px; font-size: 13px; color: var(--ink-3); }
+
+  /* Dock */
+  .dock { position: fixed; left: 0; right: 0; bottom: 0; padding: 14px 24px calc(14px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(to top, var(--cream) 60%, transparent); }
+  .dock-in { max-width: 760px; margin: 0 auto; background: var(--charcoal); color: #fff; border-radius: 18px; padding: 10px 10px 10px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; box-shadow: 0 16px 40px -12px rgba(34,33,30,.5); }
+  .dock-in span { font-size: 14px; opacity: .85; }
+  .btn { border: 0; border-radius: 12px; padding: 12px 18px; font: inherit; font-weight: 600; font-size: 14px; cursor: pointer; background: var(--cream); color: var(--ink); }
+  .btn:hover { opacity: .92; }
+  .btn.ghost { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.25); }
+  .dock-btns { display: flex; gap: 8px; }
+
+  /* Done */
+  .done { text-align: center; padding: 50px 10px; }
+  .seal { width: 88px; height: 88px; margin: 0 auto 24px; border-radius: 50%; background: var(--clay-bg); display: grid; place-items: center; }
+  .seal svg { width: 40px; height: 40px; }
+  .done h1 { font-size: 40px; margin-bottom: 12px; }
+  .done p { color: var(--ink-2); max-width: 460px; margin: 0 auto 10px; }
+  .done .btn { background: var(--charcoal); color: #fff; margin-top: 24px; }
+  .how { display: grid; gap: 10px; text-align: left; max-width: 460px; margin: 28px auto 0; }
+  .how div { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; font-size: 14px; color: var(--ink-2); }
+  .how b { color: var(--ink); }
+
+  .error { color: #8A3B2E; font-size: 14px; margin-top: 12px; text-align: center; }
+
+  @media (max-width: 620px) {
+    .hero h1 { font-size: 34px; }
+    .promise { grid-template-columns: 1fr; }
+    .steps span { padding: 6px 10px; font-size: 12px; }
+    .dock-in { flex-direction: column; align-items: stretch; text-align: center; }
+    .dock-btns { justify-content: center; }
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <a class="logo" href="#">
+    <svg viewBox="0 0 40 40" aria-hidden="true">
+      <rect x="2" y="2" width="36" height="36" rx="11" fill="#2F2E2A"/>
+      <path d="M11 13h18" stroke="#F6F1E7" stroke-width="3" stroke-linecap="round"/>
+      <path d="M20 13v14" stroke="#F6F1E7" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="28.5" cy="26.5" r="3.6" fill="#B9835A"/>
+    </svg>
+    <b>T2<em>c</em></b>
+  </a>
+  <nav class="steps" id="steps">
+    <span class="on" data-s="1">Upload</span>
+    <span data-s="2">Review</span>
+    <span data-s="3">Done</span>
+  </nav>
+</header>
+
+<main>
+  <!-- 1. UPLOAD -->
+  <section id="s-upload">
+    <div class="hero">
+      <span class="eyebrow">Timetable to calendar</span>
+      <h1>Your schedule, <em>set up</em> in seconds.</h1>
+      <p>Upload a class timetable, exam list or office schedule. We read it and set up reminders for you.</p>
+    </div>
+    <label class="drop" id="drop">
+      <span class="btn-fake">Choose a photo or PDF</span>
+      <div class="small">or drag and drop your file here</div>
+      <div class="formats"><span class="pill">JPG</span><span class="pill">PNG</span><span class="pill">PDF</span></div>
+      <input type="file" id="file" accept="image/*,application/pdf">
+    </label>
+    <div class="promise">
+      <div><b>Reads anything</b>Classes, exams, meetings, shifts.</div>
+      <div><b>You stay in control</b>Check and edit before anything is added.</div>
+      <div><b>Reminders included</b>15 min for classes, 1 day for exams.</div>
+    </div>
+    <p class="trust">Your file never leaves your device. We don't upload or store it.</p>
+    <div id="upload-error" class="error hidden"></div>
+  </section>
+
+  <!-- 2. PROCESSING -->
+  <section id="s-processing" class="hidden proc">
+    <div class="orb"></div>
+    <h1>Reading your timetable</h1>
+    <p>This usually takes a few seconds.</p>
+  </section>
+
+  <!-- 3. REVIEW -->
+  <section id="s-review" class="hidden">
+    <div class="head">
+      <div>
+        <h1>Check what we found</h1>
+        <p id="count"></p>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+        <div class="seg" id="who">
+          <button class="on" data-v="student">Student</button>
+          <button data-v="employee">Employee</button>
+        </div>
+        <label class="termend">Term ends <input type="date" id="term-end"></label>
+      </div>
+    </div>
+    <div class="card-list" id="list"></div>
+    <div class="reminders">
+      <span>Classes <b>15 min</b> before</span>
+      <span>Exams <b>1 day</b> before</span>
+      <span>Meetings <b>10 min</b> before</span>
+    </div>
+    <p class="demo" id="demo-note"></p>
+  </section>
+
+  <!-- 4. DONE -->
+  <section id="s-done" class="hidden done">
+    <div class="seal">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#8A5A36" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+    </div>
+    <h1>Your calendar is ready.</h1>
+    <p id="done-text"></p>
+    <div class="how">
+      <div><b>1. Open</b> the timetable.ics file you downloaded.</div>
+      <div><b>2. Add all</b> to Google, Outlook or Apple Calendar.</div>
+      <div><b>3. Relax.</b> Reminders will arrive before every class.</div>
+    </div>
+    <button class="btn" id="again">Add another timetable</button>
+  </section>
+</main>
+
+<div class="dock hidden" id="dock">
+  <div class="dock-in">
+    <span id="dock-text"></span>
+    <div class="dock-btns">
+      <button class="btn ghost" id="restart">Start over</button>
+      <button class="btn" id="download">Add to calendar</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.1.1/tesseract.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+const DAYS = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+const TRIG = { class: "-PT15M", exam: "-P1D", meeting: "-PT10M" };
+
+let items = [];
+let demoMode = false;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function go(step) {
+  ["s-upload","s-processing","s-review","s-done"].forEach(id => $(id).classList.add("hidden"));
+  const map = { 1: "s-upload", p: "s-processing", 2: "s-review", 3: "s-done" };
+  $(map[step]).classList.remove("hidden");
+  document.querySelectorAll("#steps span").forEach(s => {
+    const n = Number(s.dataset.s);
+    s.className = n === step ? "on" : (step !== 1 && n < step ? "done" : "");
+  });
+  $("dock").classList.toggle("hidden", step !== 2);
+  window.scrollTo(0, 0);
+}
+
+/* ----- Upload + AI read ----- */
+const drop = $("drop");
+["dragenter","dragover"].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add("over"); }));
+["dragleave","drop"].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", ev => { if (ev.dataTransfer.files[0]) handleFile(ev.dataTransfer.files[0]); });
+$("file").addEventListener("change", ev => { if (ev.target.files[0]) handleFile(ev.target.files[0]); });
+
+const readB64 = (file) => new Promise((res, rej) => {
+  const r = new FileReader();
+  r.onload = () => res(r.result.split(",")[1]);
+  r.onerror = () => rej(new Error("read failed"));
+  r.readAsDataURL(file);
+});
+
+async function toImage(file) {
+  if (file.type !== "application/pdf") return file;
+  pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+  const page = await pdf.getPage(1);
+  const viewport = page.getViewport({ scale: 2 });
+  const canvas = document.createElement("canvas");
+  canvas.width = viewport.width;
+  canvas.height = viewport.height;
+  await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
+  return canvas;
+}
+
+function parseTimetable(text) {
+  const timeRe = /(\d{1,2})[:.](\d{2})\s*(?:-|–|to)\s*(\d{1,2})[:.](\d{2})/i;
+  const dayRe = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*\b/i;
+  const out = [];
+  text.split("\n").forEach(raw => {
+    const line = raw.trim();
+    const t = line.match(timeRe);
+    if (!t) return;
+    const dm = line.match(dayRe);
+    const day = dm ? DAYS.find(d => d.slice(0, 3).toLowerCase() === dm[1].toLowerCase()) : null;
+    const title = line.replace(timeRe, " ").replace(dayRe, " ")
+      .replace(/\|/g, " ").replace(/\s{2,}/g, " ")
+      .replace(/^[\s\-–:,.]+|[\s\-–:,.]+$/g, "");
+    out.push({
+      type: /exam|test|mid|end sem/i.test(line) ? "exam" : "class",
+      title: title || "Untitled",
+      day,
+      date: null,
+      start: String(t[1]).padStart(2, "0") + ":" + t[2],
+      end: String(t[3]).padStart(2, "0") + ":" + t[4],
+      room: "",
+      confidence: day && title ? "medium" : "low"
+    });
+  });
+  return normalise(out);
+}
+
+async function handleFile(file) {
+  go("p");
+  try {
+    const source = await toImage(file);
+    const { data } = await Tesseract.recognize(source, "eng");
+    items = parseTimetable(data.text);
+    demoMode = false;
+    if (!items.length) throw new Error("no times found");
+  } catch (err) {
+    $("upload-error").textContent = "We couldn't find a timetable in this file. Try a clearer photo or PDF.";
+    $("upload-error").classList.remove("hidden");
+    go(1);
+    return;
+  }
+  showReview();
+}
+
+function normalise(list) {
+  return list.map(i => ({
+    type: ["class","exam","meeting"].includes(i.type) ? i.type : "class",
+    title: i.title || "Untitled",
+    day: DAYS.includes(i.day) ? i.day : null,
+    date: i.date || null,
+    start: i.start || "09:00",
+    end: i.end || "10:00",
+    room: i.room || "",
+    confidence: i.confidence || "medium"
+  }));
+}
+
+/* ----- Review ----- */
+function countText() {
+  return items.length + " item" + (items.length === 1 ? "" : "s") + " found. Tap any field to edit.";
+}
+function showReview() {
+  $("count").textContent = countText();
+  $("demo-note").textContent = demoMode ? "Sample data is shown because the AI connection isn't available in this preview." : "";
+  renderList();
+  go(2);
+}
+
+function renderList() {
+  $("dock-text").textContent = items.length + " ready to add";
+  if (!items.length) {
+    $("list").innerHTML = '<div class="empty">Nothing left to add. Start over with a different file.</div>';
+    return;
+  }
+  $("list").innerHTML = items.map((it, i) => {
+    const dayLabel = it.date ? it.date.slice(5) : (it.day || "Day");
+    const dayShort = it.day ? it.day.slice(0, 3) : (it.date ? "Once" : "Day");
+    return `
+    <div class="item ${it.confidence === "low" ? "flag" : ""}">
+      <div class="day-wrap">
+        <div class="day-badge"><span>${esc(dayShort)}</span></div>
+        <select data-i="${i}" data-f="day" aria-label="Day">
+          <option value="">Day</option>
+          ${DAYS.map(d => `<option ${d === it.day ? "selected" : ""}>${d}</option>`).join("")}
+        </select>
+      </div>
+      <div class="body">
+        <div class="top-line">
+          <input class="title" value="${esc(it.title)}" data-i="${i}" data-f="title">
+          <button class="del" data-rm="${i}" aria-label="Remove">&times;</button>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px">
+          <span class="chip ${it.type}">${esc(it.type)}</span>
+          ${it.confidence === "low" ? '<span class="flagtxt">Please check this</span>' : ""}
+        </div>
+        <div class="times">
+          <input type="time" value="${esc(it.start)}" data-i="${i}" data-f="start">
+          <span>to</span>
+          <input type="time" value="${esc(it.end)}" data-i="${i}" data-f="end">
+          ${it.room ? `<span class="room">${esc(it.room)}</span>` : ""}
+        </div>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+$("list").addEventListener("input", e => {
+  const { i, f } = e.target.dataset;
+  if (i !== undefined && f && f !== "day") items[i][f] = e.target.value;
+});
+$("list").addEventListener("change", e => {
+  const { i, f } = e.target.dataset;
+  if (i !== undefined && f) { items[i][f] = e.target.value; renderList(); }
+});
+$("list").addEventListener("click", e => {
+  if (e.target.dataset.rm !== undefined) {
+    items.splice(Number(e.target.dataset.rm), 1);
+    $("count").textContent = countText();
+    renderList();
+  }
+});
+
+document.querySelectorAll("#who button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll("#who button").forEach(x => x.classList.remove("on"));
+  b.classList.add("on");
+}));
+
+/* ----- Calendar file ----- */
+function nextDateFor(day) {
+  const jsDay = (DAYS.indexOf(day) + 1) % 7;
+  const d = new Date();
+  d.setDate(d.getDate() + ((jsDay - d.getDay() + 7) % 7));
+  return d;
+}
+const ymd = (d) => d.getFullYear() + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0");
+const stamp = (date, t) => date + "T" + t.replace(":", "") + "00";
+const icsEsc = (s) => String(s).replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,");
+
+function buildIcs(termEnd) {
+  const now = new Date().toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
+  const out = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//T2C//EN", "CALSCALE:GREGORIAN"];
+  items.forEach((it, n) => {
+    const date = it.date ? it.date.replace(/-/g, "") : ymd(nextDateFor(it.day || DAYS[0]));
+    const repeat = it.type === "class" && termEnd;
+    out.push("BEGIN:VEVENT", "UID:t2c-" + Date.now() + "-" + n + "@t2c",
+      "DTSTAMP:" + now, "SUMMARY:" + icsEsc(it.title),
+      "DTSTART:" + stamp(date, it.start), "DTEND:" + stamp(date, it.end));
+    if (it.room) out.push("LOCATION:" + icsEsc(it.room));
+    if (repeat) out.push("RRULE:FREQ=WEEKLY;UNTIL=" + termEnd + "T235959");
+    out.push("BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Reminder",
+      "TRIGGER:" + (TRIG[it.type] || TRIG.class), "END:VALARM", "END:VEVENT");
+  });
+  out.push("END:VCALENDAR");
+  return out.join("\r\n");
+}
+
+$("download").addEventListener("click", () => {
+  if (!items.length) return;
+  const picked = $("term-end").value;
+  if (!picked) { $("term-end").focus(); return; }
+  const blob = new Blob([buildIcs(picked.replace(/-/g, ""))], { type: "text/calendar;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = "timetable.ics";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  $("done-text").textContent = items.length + " item" + (items.length === 1 ? "" : "s") + " will remind you until " +
+    new Date(picked + "T00:00").toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" }) + ".";
+  items = [];
+  go(3);
+});
+
+/* ----- Nav ----- */
+function reset() { items = []; $("file").value = ""; go(1); }
+$("restart").addEventListener("click", reset);
+$("again").addEventListener("click", reset);
+
+const d = new Date(); d.setMonth(d.getMonth() + 4);
+$("term-end").value = d.toISOString().slice(0, 10);
+</script>
+</body>
+</html>
